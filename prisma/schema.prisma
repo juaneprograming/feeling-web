@@ -1,0 +1,203 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CategoryType {
+  ARTISTA
+  CINE_TV
+  DEPORTES
+  PERSONALIZADO
+  MINI_CD
+}
+
+enum OrderStatus {
+  PENDIENTE
+  CONFIRMADO
+  ENVIADO
+  ENTREGADO
+  CANCELADO
+}
+
+model Category {
+  id        String       @id @default(cuid())
+  nombre    String
+  slug      String       @unique
+  tipo      CategoryType
+  imagenUrl String?
+  orden     Int          @default(0)
+  products  Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  nombre      String
+  slug        String   @unique
+  descripcion String?
+  activo      Boolean  @default(true)
+  destacado   Boolean  @default(false)
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  images   Image[]
+  variants Variant[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([categoryId])
+}
+
+model Image {
+  id    String @id @default(cuid())
+  url   String
+  orden Int    @default(0)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+enum Tamano {
+  T20x30
+  T28x35
+  T35x45
+  T40x50
+  T50x70
+}
+
+model Variant {
+  id           String  @id @default(cuid())
+  tamano       Tamano
+  precio       Int
+  precioOferta Int?
+  stock        Int     @default(0)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  orderItems OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([productId])
+}
+
+model User {
+  id            String    @id @default(cuid())
+  nombre        String?
+  email         String    @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  telefono      String?
+  image         String?
+
+  accounts       Account[]
+  sessions       Session[]
+  orders         Order[]
+  customRequests CustomRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  estado    OrderStatus @default(PENDIENTE)
+  total     Int
+  direccion String
+  telefono  String
+  notas     String?
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+
+  items OrderItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model OrderItem {
+  id             String @id @default(cuid())
+  cantidad       Int
+  precioUnitario Int
+
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  variantId String
+  variant   Variant @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+enum CustomRequestStatus {
+  RECIBIDO
+  EN_REVISION
+  APROBADO
+  RECHAZADO
+}
+
+model CustomRequest {
+  id               String              @id @default(cuid())
+  descripcion      String
+  imagenReferencia String?
+  estado           CustomRequestStatus @default(RECIBIDO)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
