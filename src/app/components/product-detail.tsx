@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { Check, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { formatCOP } from "@/lib/format";
+import { useCartStore } from "@/lib/cart-store";
 
 const TAMANO_LABELS: Record<string, string> = {
   T20x30: "20x30 cm",
@@ -25,6 +27,8 @@ type Variant = {
 };
 
 type ProductDetailProps = {
+  productId: string;
+  slug: string;
   nombre: string;
   descripcion: string | null;
   categoriaNombre: string;
@@ -33,6 +37,8 @@ type ProductDetailProps = {
 };
 
 export function ProductDetail({
+  productId,
+  slug,
   nombre,
   descripcion,
   categoriaNombre,
@@ -41,10 +47,35 @@ export function ProductDetail({
 }: ProductDetailProps) {
   const [variantIndex, setVariantIndex] = useState(0);
   const [imageIndex, setImageIndex] = useState(0);
+  const [agregado, setAgregado] = useState(false);
+
+  const addItem = useCartStore((state) => state.addItem);
+  const openCart = useCartStore((state) => state.openCart);
 
   const variante = variantes[variantIndex];
   const precioMostrado = variante?.precioOferta ?? variante?.precio ?? 0;
   const enOferta = variante?.precioOferta != null;
+
+  function handleAgregarAlCarrito() {
+    if (!variante || variante.stock === 0) return;
+
+    addItem({
+      variantId: variante.id,
+      productId,
+      slug,
+      nombre,
+      tamano: variante.tamano,
+      precio: variante.precio,
+      precioOferta: variante.precioOferta,
+      imagenUrl: imagenes[0]?.url,
+      stock: variante.stock,
+    });
+
+    setAgregado(true);
+    openCart();
+
+    setTimeout(() => setAgregado(false), 2000);
+  }
 
   return (
     <div className="grid md:grid-cols-2 gap-10">
@@ -127,8 +158,23 @@ export function ProductDetail({
         </div>
 
         <div className="mt-8 flex items-center gap-3">
-          <Button size="lg" className="flex-1" disabled={variante?.stock === 0}>
-            {variante?.stock === 0 ? "Agotado" : "Agregar al carrito"}
+          <Button
+            size="lg"
+            className="flex-1"
+            disabled={variante?.stock === 0}
+            onClick={handleAgregarAlCarrito}
+          >
+            {variante?.stock === 0 ? (
+              "Agotado"
+            ) : agregado ? (
+              <>
+                <Check size={18} /> Agregado
+              </>
+            ) : (
+              <>
+                <ShoppingCart size={18} /> Agregar al carrito
+              </>
+            )}
           </Button>
         </div>
 

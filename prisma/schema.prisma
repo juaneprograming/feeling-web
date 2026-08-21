@@ -32,6 +32,10 @@ model Category {
   orden     Int          @default(0)
   products  Product[]
 
+  parentId String?
+  parent   Category?  @relation("CategoryToSubcategory", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryToSubcategory")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -41,6 +45,7 @@ model Product {
   nombre      String
   slug        String   @unique
   descripcion String?
+  genero      String?
   activo      Boolean  @default(true)
   destacado   Boolean  @default(false)
 
@@ -101,6 +106,7 @@ model User {
   passwordHash  String?
   telefono      String?
   image         String?
+  role          UserRole  @default(CLIENTE)
 
   accounts       Account[]
   sessions       Session[]
@@ -200,4 +206,9 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+enum UserRole {
+  CLIENTE
+  ADMIN
 }
