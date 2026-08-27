@@ -23,6 +23,19 @@ enum OrderStatus {
   CANCELADO
 }
 
+enum TemplateFormato {
+  CUADRO
+  DISKITO_NFC
+}
+
+enum TemplateCategoria {
+  MUSICA
+  CINE_ANIME
+  VIDEOJUEGOS
+  DEPORTES
+  PAREJAS_MOMENTOS
+}
+
 model Category {
   id        String       @id @default(cuid())
   nombre    String
@@ -163,6 +176,10 @@ model CustomRequest {
   descripcion      String
   imagenReferencia String?
   estado           CustomRequestStatus @default(RECIBIDO)
+  datos            Json? // los valores que la persona llenó en el formulario dinámico
+
+  templateId String?
+  template   PersonalizationTemplate? @relation(fields: [templateId], references: [id])
 
   userId String?
   user   User?   @relation(fields: [userId], references: [id])
@@ -211,4 +228,26 @@ model VerificationToken {
 enum UserRole {
   CLIENTE
   ADMIN
+}
+
+model PersonalizationTemplate {
+  id          String             @id @default(cuid())
+  slug        String             @unique
+  titulo      String
+  subtitulo   String
+  descripcion String
+  imagenUrl   String?
+  formato     TemplateFormato
+  categoria   TemplateCategoria
+  precio      Int
+  precioOferta Int?
+   precios     Json? // [{ tamano: "20x30", precio: 66500, precioOferta: 58900 }, ...] — si no está, usa precio/precioOferta base
+  campos      Json // [{ name: "nombreArtista", label: "Nombre del artista o banda", required: true }, ...]
+  activo      Boolean            @default(true)
+  orden       Int                @default(0)
+
+  customRequests CustomRequest[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

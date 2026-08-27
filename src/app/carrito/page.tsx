@@ -1,12 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus, X, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { useCartStore } from "@/lib/cart-store";
 import { formatCOP } from "@/lib/format";
+import { createOrderForWhatsapp } from "@/lib/actions/checkout";
+import { buildWhatsappMessage, getWhatsappLink } from "@/lib/whatsapp";
 
 const TAMANO_LABELS: Record<string, string> = {
   T20x30: "20x30 cm",
@@ -20,8 +26,65 @@ export default function CarritoPage() {
   const items = useCartStore((state) => state.items);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
+  const clearCart = useCartStore((state) => state.clearCart);
   const totalPrice = useCartStore((state) => state.totalPrice());
   const totalItems = useCartStore((state) => state.totalItems());
+
+  const [showForm, setShowForm] = useState(false);
+  const [nombre, setNombre] = useState("");
+  const [direccion, setDireccion] = useState("");
+  const [telefono, setTelefono] = useState("");
+  const [notas, setNotas] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function handleConfirmar() {
+    setError(null);
+
+    if (!nombre.trim() || !direccion.trim() || !telefono.trim()) {
+      setError("Completa nombre, dirección y teléfono");
+      return;
+    }
+
+    setLoading(true);
+
+    const resultado = await createOrderForWhatsapp({
+      nombre,
+      direccion,
+      telefono,
+      notas,
+      total: totalPrice,
+      items: items.map((item) => ({
+        variantId: item.variantId,
+        cantidad: item.cantidad,
+        precioUnitario: item.precioOferta ?? item.precio,
+      })),
+    });
+
+    setLoading(false);
+
+    if (resultado.error) {
+      setError(resultado.error);
+      return;
+    }
+
+    const mensaje = buildWhatsappMessage({
+      orderId: resultado.orderId!,
+      nombreCliente: nombre,
+      direccion,
+      telefono,
+      total: totalPrice,
+      items: items.map((item) => ({
+        nombre: item.nombre,
+        tamano: item.tamano,
+        cantidad: item.cantidad,
+        precio: item.precioOferta ?? item.precio,
+      })),
+    });
+
+    window.open(getWhatsappLink(mensaje), "_blank");
+    clearCart();
+  }
 
   if (items.length === 0) {
     return (
@@ -45,7 +108,6 @@ export default function CarritoPage() {
       </h1>
 
       <div className="grid md:grid-cols-3 gap-10">
-        {/* Lista de items */}
         <div className="md:col-span-2">
           <AnimatePresence initial={false}>
             {items.map((item) => (
@@ -112,7 +174,6 @@ export default function CarritoPage() {
           </AnimatePresence>
         </div>
 
-        {/* Resumen */}
         <div>
           <div className="border rounded-lg p-6 sticky top-24">
             <h2 className="font-semibold text-secondary mb-4">Resumen</h2>
@@ -122,15 +183,43 @@ export default function CarritoPage() {
             </div>
             <div className="flex items-center justify-between text-sm text-muted-foreground mb-4">
               <span>Envío</span>
-              <span>Se calcula al finalizar</span>
+              <span>Se coordina por WhatsApp</span>
             </div>
             <div className="flex items-center justify-between font-bold text-secondary border-t pt-4 mb-6">
               <span>Total</span>
               <span className="text-primary text-lg">{formatCOP(totalPrice)}</span>
             </div>
-            <Button size="lg" className="w-full">
-              Continuar compra
-            </Button>
+
+            {!showForm ? (
+              <Button size="lg" className="w-full" onClick={() => setShowForm(true)}>
+                Continuar compra
+              </Button>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <div>
+                  <Label htmlFor="nombre" className="mb-1 block text-sm">Nombre completo</Label>
+                  <Input id="nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="direccion" className="mb-1 block text-sm">Dirección de envío</Label>
+                  <Input id="direccion" value={direccion} onChange={(e) => setDireccion(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="telefono" className="mb-1 block text-sm">Teléfono</Label>
+                  <Input id="telefono" value={telefono} onChange={(e) => setTelefono(e.target.value)} />
+                </div>
+                <div>
+                  <Label htmlFor="notas" className="mb-1 block text-sm">Notas (opcional)</Label>
+                  <Textarea id="notas" value={notas} onChange={(e) => setNotas(e.target.value)} rows={2} />
+                </div>
+
+                {error && <p className="text-sm text-primary">{error}</p>}
+
+                <Button size="lg" className="w-full" onClick={handleConfirmar} disabled={loading}>
+                  {loading ? "Confirmando..." : "Confirmar y enviar por WhatsApp"}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>

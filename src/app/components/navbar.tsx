@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Search, User, ShoppingCart, Menu, LayoutDashboard  } from "lucide-react";
+import { Search, User, ShoppingCart, Menu, LayoutDashboard } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -23,6 +23,8 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { LogOut, Package } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useRouter } from "next/navigation";
 
 const links = [
   { href: "/", label: "Inicio" },
@@ -53,6 +55,19 @@ const links = [
 
 
 export function Navbar() {
+
+   const router = useRouter();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+ function handleSearchSubmit(e: React.FormEvent) {
+  e.preventDefault();
+  if (searchQuery.trim()) {
+    router.push(`/buscar?q=${encodeURIComponent(searchQuery.trim())}`);
+    setSearchOpen(false);
+    setSearchQuery("");
+  }
+}
 
   const [mounted, setMounted] = useState(false);
   const totalItems = useCartStore((state) => state.totalItems());
@@ -127,6 +142,7 @@ export function Navbar() {
               size="icon"
               className="hidden md:inline-flex text-secondary hover:bg-muted"
               aria-label="Buscar"
+              onClick={() => setSearchOpen((v) => !v)}
             >
               <Search size={30} />
             </Button>
@@ -241,6 +257,29 @@ export function Navbar() {
           )}
         </div>
       </nav>
+      {searchOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-start justify-center pt-32 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => setSearchOpen(false)}
+        >
+          <form
+            onSubmit={handleSearchSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg mx-6 animate-in fade-in slide-in-from-top-4 duration-200"
+          >
+            <div className="bg-white rounded-lg shadow-2xl p-2 flex items-center gap-2">
+              <Search size={20} className="text-muted-foreground ml-2 shrink-0" />
+              <Input
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar productos..."
+                className="border-none shadow-none focus-visible:ring-0"
+              />
+            </div>
+          </form>
+        </div>
+      )}
     </header>
   );
 }

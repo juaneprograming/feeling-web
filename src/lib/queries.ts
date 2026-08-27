@@ -142,3 +142,45 @@ export async function getOrdersByUserId(userId: string) {
     orderBy: { createdAt: "desc" },
   });
 }
+
+
+// busqueda 
+
+export async function searchProducts(query: string) {
+  if (!query.trim()) return [];
+
+  return prisma.product.findMany({
+    where: {
+      activo: true,
+      nombre: { contains: query, mode: "insensitive" },
+    },
+    include: {
+      images: { orderBy: { orden: "asc" }, take: 1 },
+      variants: { orderBy: { precio: "asc" }, take: 1 },
+      category: true,
+    },
+    take: 24,
+  });
+}
+
+export async function getPersonalizationTemplates() {
+  return prisma.personalizationTemplate.findMany({
+    where: { activo: true },
+    orderBy: { orden: "asc" },
+  });
+}
+
+//traer plantilla por slug 
+export async function getTemplateBySlug(slug: string) {
+  return prisma.personalizationTemplate.findUnique({
+    where: { slug, activo: true },
+  });
+}
+
+export async function getRelatedTemplates(excludeId: string, take = 4) {
+  return prisma.personalizationTemplate.findMany({
+    where: { activo: true, NOT: { id: excludeId } },
+    orderBy: { orden: "asc" },
+    take,
+  });
+}
