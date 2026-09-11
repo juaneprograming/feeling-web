@@ -55,3 +55,19 @@ export async function createOrderForWhatsapp(values: CheckoutFormValues) {
 
   return { success: true, orderId: order.id };
 }
+
+export async function claimGuestOrder(orderId: string) {
+  const session = await auth();
+  if (!session?.user?.id) return { error: "No hay sesión activa" };
+
+  const order = await prisma.order.findUnique({ where: { id: orderId } });
+  if (!order) return { error: "Pedido no encontrado" };
+  if (order.userId) return { error: "Este pedido ya está asociado a una cuenta" };
+
+  await prisma.order.update({
+    where: { id: orderId },
+    data: { userId: session.user.id },
+  });
+
+  return { success: true };
+}

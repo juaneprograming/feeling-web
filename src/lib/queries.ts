@@ -184,3 +184,62 @@ export async function getRelatedTemplates(excludeId: string, take = 4) {
     take,
   });
 }
+
+export async function getDashboardStats() {
+  const now = new Date();
+  const seisAtras = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+
+  const [orders, pendientes, usuariosEsteMes, topVariantes] = await Promise.all([
+    prisma.order.findMany({
+      where: { createdAt: { gte: seisAtras }, estado: { not: "CANCELADO" } },
+      select: { total: true, createdAt: true },
+    }),
+    prisma.order.count({ where: { estado: "PENDIENTE" } }),
+    prisma.user.count({
+      where: { createdAt: { gte: new Date(now.getFullYear(), now.getMonth(), 1) } },
+    }),
+    prisma.orderItem.groupBy({
+      by: ["variantId"],
+      _sum: { cantidad: true },
+      orderBy: { _sum: { cantidad: "desc" } },
+      take: 5,
+    }),
+  ]);
+
+  // Agrupa ventas por mes (últimos 6 meses)
+  const ventasPorMes = new Map<string, number>();
+  for (let i = 5; i >= 0; i--) {
+    const fecha = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = fecha.toLocaleDateString("es-CO", { month: "short", year: "2-digit" });
+    ventasPorMes.set(key, 0);
+  }
+  for (const order of orders) {
+    const key = order.createdAt.toLocaleDateString("es-CO", { month: "short", year: "2-digit" });
+    if (ventasPorMes.has(key)) {
+      ventasPorMes.set(key, (ventasPorMes.get(key) ?? 0) + order.total);
+    }
+  }
+
+  const totalVentas = orders.reduce((sum, o) => sum + o.total, 0);
+  const ticketPromedio = orders.length > 0 ? Math.round(totalVentas / orders.length) : 0;
+
+  // Trae los nombres de los productos más vendidos
+  const topProductos = await Promise.all(
+    topVariantes.map(async (v) => {
+      const variant = await prisma.variant.findUnique({
+        where: { id: v.variantId },
+        include: { product: true },
+      });
+      return { nombre: variant?.product.nombre ?? "—", cantidad: v._sum.cantidad ?? 0 };
+    })
+  );
+
+  return {
+    ventasPorMes: Array.from(ventasPorMes.entries()).map(([mes, total]) => ({ mes, total })),
+    totalVentas,
+    ticketPromedio,
+    pendientes,
+    usuariosEsteMes,
+    topProductos,
+  };
+}

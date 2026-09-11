@@ -5,6 +5,7 @@ import { Navbar } from "./components/navbar";
 import { Poppins } from "next/font/google"; 
 import { CartSheet } from "./components/cart-sheet";
 import { AuthProvider } from "./components/session-provider";
+import { Footer } from "./components/footer";
 
 
 
@@ -33,6 +34,7 @@ export default function RootLayout({
           <Navbar />
           <CartSheet />
           {children}
+          <Footer />
         </AuthProvider>
       </body>
     </html>

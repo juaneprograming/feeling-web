@@ -13,6 +13,8 @@ import { useCartStore } from "@/lib/cart-store";
 import { formatCOP } from "@/lib/format";
 import { createOrderForWhatsapp } from "@/lib/actions/checkout";
 import { buildWhatsappMessage, getWhatsappLink } from "@/lib/whatsapp";
+import { useSession } from "next-auth/react";
+import { PostOrderRegister } from "../components/post-order-register";
 
 const TAMANO_LABELS: Record<string, string> = {
   T20x30: "20x30 cm",
@@ -29,6 +31,8 @@ export default function CarritoPage() {
   const clearCart = useCartStore((state) => state.clearCart);
   const totalPrice = useCartStore((state) => state.totalPrice());
   const totalItems = useCartStore((state) => state.totalItems());
+  const { data: session } = useSession();
+const [pedidoConfirmado, setPedidoConfirmado] = useState<{ orderId: string; nombre: string } | null>(null);
 
   const [showForm, setShowForm] = useState(false);
   const [nombre, setNombre] = useState("");
@@ -83,6 +87,9 @@ export default function CarritoPage() {
     });
 
     window.open(getWhatsappLink(mensaje), "_blank");
+    if (!session) {
+  setPedidoConfirmado({ orderId: resultado.orderId!, nombre });
+}
     clearCart();
   }
 
@@ -223,6 +230,13 @@ export default function CarritoPage() {
           </div>
         </div>
       </div>
+      {pedidoConfirmado && (
+  <PostOrderRegister
+    orderId={pedidoConfirmado.orderId}
+    nombreSugerido={pedidoConfirmado.nombre}
+    onClose={() => setPedidoConfirmado(null)}
+  />
+)}
     </main>
   );
 }
